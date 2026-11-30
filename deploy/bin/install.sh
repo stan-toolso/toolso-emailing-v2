@@ -258,7 +258,7 @@ case "$SERVER_ROLE" in
   data)
     info "Construction de l'image api et téléchargement de nginx"
     compose_platform --profile build build api-image
-    compose_platform pull nginx_edge ;;
+    compose_platform pull nginx_edge sib_dispatcher ;;
 esac
 
 info "Démarrage de PostgreSQL"
@@ -283,6 +283,7 @@ compose_platform run --rm --no-deps access npm run sync-model
 
 info "Démarrage de access et nginx"
 compose_platform up -d access nginx
+if role_has_instances; then compose_platform up -d sib_dispatcher; fi
 wait_http_ok access http://127.0.0.1:4000/health 30 || warn "access ne répond pas encore sur /health (bin/logs.sh platform access)."
 
 # ---------- 5. Superutilisateur ----------
@@ -300,7 +301,7 @@ fi
 else
   # ---------- Serveur de bases : nginx seul, contrôle du lien avec le serveur de contrôle ----------
   info "Démarrage de nginx (serveur de bases)"
-  compose_platform up -d nginx_edge
+  compose_platform up -d nginx_edge sib_dispatcher
   if command -v curl >/dev/null 2>&1; then
     if curl -fsS -m 10 -o /dev/null "$CONTROL_URL/access/health"; then
       ok "Serveur de contrôle joignable ($CONTROL_URL/access/health)."

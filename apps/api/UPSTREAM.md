@@ -16,7 +16,7 @@ Seuls les adaptateurs d'infrastructure changent. Ce document liste chaque écart
 | EventBridge → `toolso-access/emailing_jobs` → Lambda `{uid}_job` (`handlers/job.js`) | `ROLE=scheduler` : `src/entrypoints/scheduler.js` (croner) + `config/schedules.json` (fréquences relevées sur AWS), verrou `pg_try_advisory_lock` par job, exécution par `src/jobs/runJob.js` |
 | Lambda `{uid}_ses_webhook` (`handlers/ses_webhook.js`) | `src/api/webhooks/webhookHandlers.js` (même code, entrée `handleWebhook(router, body)`) ; routes `POST /webhooks/{ses,sib,toolso}` + alias `/ses`, `/sib`, `/toolso` |
 | Lambdas `tracking_api` (lk.*), `track_events`, `mirror_api` (hors dépôt, récupérées depuis le compte AWS) | `src/api/tracking/trackingRoutes.js` (`/tk/v1`, `/tkc/v1`, `/tko/v1`, `/unsub`, `/m/:mirrorId`), consommateur `track_event`, vues `views/tracking/` ; plainte FBL : `POST /webhooks/fbl` (`fblComplaintHandler.js`) |
-| `sendinblue_webhook` (dispatch par tag `tls_<uid>`) | une base par instance, Brevo appelle directement `/api/<uid>/webhooks/sib` ; `handleSibEvent` ignore un événement étiqueté sans `tls_<RESOURCE_UID>` (compte Brevo partagé entre instances et toolso-media) |
+| `sendinblue_webhook` (dispatch par tag `tls_<uid>`) | répartiteur par serveur hors de l'api : `deploy/sib-dispatcher/server.js` (`https://<serveur>/webhooks/sib` → `api_<uid>:4001/webhooks/sib` d'après `tls_<uid>`) ; `handleSibEvent` ignore en plus un événement étiqueté sans `tls_<RESOURCE_UID>` (compte Brevo partagé entre instances et toolso-media) ; webhooks du compte : `scripts/brevo-webhooks.js` |
 | `src/main.js` | nouveau : entrée unique (`ROLE` = api / worker / scheduler / all), arrêt propre sur SIGTERM |
 
 ## Services AWS remplacés
@@ -54,7 +54,7 @@ Seuls les adaptateurs d'infrastructure changent. Ce document liste chaque écart
 - `ContactStatusService.js` : le comportement câblé sur un `RESOURCE_UID` précis devient l'option `CONTACT_EVENTS_IGNORE_LAST_IMPORTED_ID=true`.
 - Données de test, exemples de documentation et tests Cypress : plus aucun nom de client, identifiant de compte ni adresse personnelle.
 - `api/middlewares/ApiKeyMiddleware.js` : une clé dont `permissions.scope` vaut `media-compat` (clés reprises de toolso-media) n'authentifie que les routes `/v1/…` de l'API de transition.
-- Webhook Brevo (`handleSibEvent`) : un événement qui porte des étiquettes mais pas `tls_<RESOURCE_UID>` est ignoré (remplace le tri du répartiteur v1 ; sans étiquette, inchangé).
+- Webhook Brevo (`handleSibEvent`) : un événement qui porte des étiquettes mais pas `tls_<RESOURCE_UID>` est ignoré (garde-fou derrière le répartiteur `deploy/sib-dispatcher` ; sans étiquette, inchangé).
 - `ToolsoRouter.js` : un commentaire contenant des identifiants AWS (clé `AKIA…` d'un compte client) a été **supprimé** ; ces clés doivent être révoquées côté AWS.
 
 ## Scripts

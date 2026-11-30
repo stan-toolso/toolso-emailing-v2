@@ -480,8 +480,9 @@ const handleToolsoEvent = async (event) => {
 
 /**
  * Un compte Brevo peut servir plusieurs bases (instances v2 et toolso-media) et chaque webhook du compte reçoit tous les
- * événements : en v1, un répartiteur unique triait par étiquette `tls_<uid>`. Ici chaque instance a son URL et ignore
- * les événements étiquetés qui ne portent pas sa propre étiquette `tls_<RESOURCE_UID>` (ceux de media portent `uid_…`).
+ * événements : comme en v1, un répartiteur par serveur (deploy/sib-dispatcher) trie par étiquette `tls_<uid>`. Par
+ * précaution, l'instance ignore aussi les événements étiquetés qui ne portent pas sa propre étiquette `tls_<RESOURCE_UID>`
+ * (ceux de media portent `uid_…`).
  * Sans étiquette, l'événement est traité comme avant.
  */
 const isSibEventForOtherBase = (sibEvent) => {
