@@ -15,7 +15,7 @@ PLATFORM_ENV="$DEPLOY_DIR/env/platform.env"
 POSTGRES_ENV="$DEPLOY_DIR/env/postgres.env"
 ACCESS_ENV="$DEPLOY_DIR/env/access.env"
 INSTANCES_DIR="$DEPLOY_DIR/instances"
-UID_PATTERN='^[a-z][a-z0-9_]{1,30}$'
+UID_PATTERN='^[a-z0-9][a-z0-9_]{1,30}$'
 
 # ---------- affichage ----------
 if [[ -t 1 ]]; then
@@ -219,7 +219,7 @@ render_template() {
 # ---------- instances ----------
 valid_uid() { [[ "$1" =~ $UID_PATTERN ]]; }
 require_uid() {
-  valid_uid "${1:-}" || die "Identifiant de base invalide « ${1:-} » : lettres minuscules, chiffres et _ (2 à 31 caractères, commence par une lettre)."
+  valid_uid "${1:-}" || die "Identifiant de base invalide « ${1:-} » : lettres minuscules, chiffres et _ (2 à 31 caractères, sans _ en tête)."
 }
 instance_dir() { printf '%s/%s' "$INSTANCES_DIR" "$1"; }
 instance_exists() { [[ -f "$(instance_dir "$1")/.env" ]]; }
