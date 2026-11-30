@@ -89,7 +89,7 @@ export const SendingConfigEditor = ({ sendingConfig, setSendingConfig, emailingD
           </CFormGroup>
         </CCol>
         <CCol sm="5">
-          <CLabel className="w-100">Last update :{sendingConfig.history ? moment(sendingConfig.history[sendingConfig.history.length - 1].date).format('YYYY-MM-DD HH:mm:ss') : '-'}</CLabel>
+          <CLabel className="w-100">Last update :{sendingConfig.history?.length ? moment(sendingConfig.history[sendingConfig.history.length - 1].date).format('YYYY-MM-DD HH:mm:ss') : '-'}</CLabel>
         </CCol>
       </CRow>
       <CRow>
