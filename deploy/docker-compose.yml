@@ -7,7 +7,8 @@
 # --env-file env/platform.env pour l'interpolation des ${…} ci-dessous, et le
 # profil du rôle du serveur, SERVER_ROLE de env/platform.env) :
 #   - profil « ui »   (rôles all et control) : access + nginx avec l'interface ;
-#   - profil « edge » (rôle data, serveur de bases) : nginx seul, sans interface ni access.
+#   - profil « edge » (rôle data, serveur de bases) : nginx seul, sans interface ni access ;
+#   - profil « instances » (rôles all et data) : répartiteur des webhooks Brevo (sib_dispatcher).
 #   bin/compose.sh platform up -d
 #   bin/compose.sh platform --profile build build       # construit aussi l'image api
 #
@@ -162,6 +163,34 @@ services:
       timeout: 5s
       retries: 3
     mem_limit: ${NGINX_MEM_LIMIT:-128m}
+    logging: *logging
+
+  # Répartiteur des webhooks Brevo (rôles all et data, profil instances) : un seul webhook par compte Brevo et par
+  # serveur, https://<PUBLIC_HOST>/webhooks/sib (nginx → sib_dispatcher:4100), transmis à api_<uid> d'après
+  # l'étiquette tls_<uid> ; le reste (media, autres serveurs) est ignoré. Code : sib-dispatcher/server.js (sans
+  # dépendance) ; une base est présente quand son fragment nginx conf.d/instances/<uid>.conf existe.
+  sib_dispatcher:
+    image: ${NODE_IMAGE:-node:22-alpine}
+    container_name: sib_dispatcher
+    profiles: [instances]
+    restart: unless-stopped
+    networks: [toolso]
+    user: node
+    working_dir: /app
+    command: ["node", "server.js"]
+    environment:
+      PORT: "4100"
+      INSTANCES_DIR: /instances
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - ./sib-dispatcher:/app:ro
+      - ./nginx/conf.d/instances:/instances:ro
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: ${SIB_DISPATCHER_MEM_LIMIT:-128m}
     logging: *logging
 
   # Certbot « à la demande » (profil tls, jamais démarré par `up`) : utilisé par

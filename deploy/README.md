@@ -12,7 +12,8 @@ instances, nginx sans interface, bases enregistrées sur le serveur de contrôle
 
 ```
 deploy/
-├── docker-compose.yml          stack plateforme (postgres, access, nginx | nginx_edge, certbot, api-image), profils ui / edge
+├── docker-compose.yml          stack plateforme (postgres, access, nginx | nginx_edge, sib_dispatcher, certbot, api-image), profils ui / edge / instances
+├── sib-dispatcher/             répartiteur des webhooks Brevo (POST /webhooks/sib → api_<uid> d'après tls_<uid>), node --test
 ├── env/*.env.example           gabarits de platform.env, postgres.env, access.env (les .env sont ignorés par git)
 ├── templates/                  gabarits d'instance (compose + .env) et fragments nginx
 ├── nginx/                      nginx.conf, conf.d/ (fragments générés dont 10-main.conf), snippets/

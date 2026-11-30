@@ -89,6 +89,8 @@ if role_has_access; then
 fi
 if role_has_instances; then
   for uid in $(list_instances); do check_url "${PUBLIC_SCHEME}://${PUBLIC_HOST}/api/$uid/health"; done
+  # Répartiteur des webhooks Brevo : sans lui, bounces et désabonnements Brevo de toutes les bases sont perdus.
+  if container_running sib_dispatcher; then okline "répartiteur Brevo (sib_dispatcher)"; else problem "conteneur sib_dispatcher absent ou arrêté (bin/compose.sh platform up -d sib_dispatcher)"; fi
 fi
 # Serveur de bases : surveille aussi le serveur de contrôle (qui ne peut pas alerter sur sa propre panne).
 [[ "$SERVER_ROLE" == "data" && -n "${CONTROL_URL:-}" ]] && check_url "${CONTROL_URL%/}/access/health"

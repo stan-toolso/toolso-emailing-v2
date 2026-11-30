@@ -191,9 +191,10 @@ le contact, sans lien avec le message d'origine, pendant 30 jours au plus.
      (page ESP de l'UI, ou `psql.sh <uid>` :
      `UPDATE "MailRouter" SET config = jsonb_set(config::jsonb, '{webhookEndpoint}', '"https://<hôte>/api/<uid>/webhooks/toolso"')::json WHERE type = 'toolso';`),
      et la configuration correspondante côté MTA si l'URL de rappel y est aussi enregistrée (équipe Toolso) ;
-   - **Brevo** : tableau de bord Brevo → Transactionnel → Webhooks → remplacer l'URL par
-     `…/api/<uid>/webhooks/sib` (événements delivered, opened, click, hard/soft bounce, spam, unsubscribe, blocked) ;
-     en v1 un dispatcher unique triait par tag `tls_<uid>` : ici chaque base a sa propre URL ;
+   - **Brevo** : tableau de bord Brevo → Transactionnel → Webhooks → remplacer l'URL du répartiteur v1 par
+     `https://<hôte du serveur>/webhooks/sib` : comme en v1, un répartiteur unique par serveur (`sib_dispatcher`) trie
+     par étiquette `tls_<uid>` et transmet à l'instance ; un seul webhook par compte Brevo et par serveur
+     (`scripts/brevo-webhooks.js`, voir `docs/06` § 10) ;
    - **SES** (si un routeur `ses` est utilisé) : abonner `https://<hôte>/api/<uid>/webhooks/ses` au
      topic SNS des notifications du domaine expéditeur (`aws sns subscribe --protocol https …`) et
      confirmer l'abonnement (l'URL `SubscribeURL` apparaît dans `logs.sh <uid> api`). Aucun abonnement
