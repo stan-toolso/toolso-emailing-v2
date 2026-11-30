@@ -35,6 +35,8 @@ module.exports = {
       .filter((email) => email.length > 0),
   complaintScorerUrl: () => process.env.COMPLAINT_SCORER_URL || null,
   usageDatabaseUrl: () => process.env.USAGE_DATABASE_URL || null,
+  /** Ressource de la base dans la base d'usage (resources.uid, ex. elixis_money) ; défaut : RESOURCE_UID */
+  usageResourceUid: () => process.env.USAGE_RESOURCE_UID || process.env.RESOURCE_UID || null,
   ipApiKey: () => process.env.IP_API_KEY || null,
   recaptchaSecret: () => process.env.RECAPTCHA_SECRET || null,
   recaptchaSiteKey: () => process.env.RECAPTCHA_SITE_KEY || null,

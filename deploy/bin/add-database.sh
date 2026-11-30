@@ -85,6 +85,12 @@ if [[ ! -f "$env_file" ]]; then
     "UI_URL=$UI_URL" "API_BASE_URL=$PUBLIC_URL" "ACCESS_API_URL=$INSTANCE_ACCESS_API_URL" "TRACKING_HOSTS=$tracking_hosts" \
     "SMTP_URL=${SMTP_URL:-}" "MAIL_FROM=${MAIL_FROM:-}" "SUPPORT_EMAIL=${SUPPORT_EMAIL:-${ADMIN_EMAIL:-}}" "TZ=$TZ" \
     > "$env_file"
+  # Base d'usage (facturation) du serveur, posée par bin/set-usage-db.sh
+  if [[ -n "${USAGE_DATABASE_URL:-}" ]]; then
+    env_set "$env_file" USAGE_DATABASE_URL "$USAGE_DATABASE_URL"
+    env_set "$env_file" USAGE_RESOURCE_UID "${USAGE_RESOURCE_PREFIX:-}$uid"
+    ok "Usage : ressource ${USAGE_RESOURCE_PREFIX:-}$uid."
+  fi
   chmod 600 "$env_file"
 else
   ok "$env_file existant conservé."
