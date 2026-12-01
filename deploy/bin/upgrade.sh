@@ -32,7 +32,7 @@ if [[ "$build" == "1" ]]; then
     control) compose_platform build --pull ;;
     data)
       compose_platform --profile build build --pull api-image
-      compose_platform pull nginx_edge ;;
+      compose_platform pull nginx_edge sib_dispatcher ;;
   esac
 fi
 
@@ -71,6 +71,12 @@ else
   info "nginx : image et configuration"
 fi
 compose_platform up -d "$(nginx_service)"
+if role_has_instances; then
+  # Code monté depuis deploy/sib-dispatcher : redémarré pour prendre la version tirée par git pull.
+  info "Répartiteur des webhooks Brevo (sib_dispatcher)"
+  compose_platform up -d sib_dispatcher
+  docker restart sib_dispatcher >/dev/null && ok "sib_dispatcher redémarré."
+fi
 "$DEPLOY_DIR/bin/render-nginx.sh" --no-reload
 nginx_reload
 

@@ -4,6 +4,7 @@ const knex = require('knex');
 const moment = require('moment-timezone');
 const UsageType = require('./UsageType');
 
+const SERVICE = 'toolso-emailing';
 const ALL_FIELDS = ['id', 'date', 'type', 'subtype', 'resource_uid', 'entreprise_id', 'service', 'cost', 'value', 'unit_cost'];
 
 module.exports = class {
@@ -27,18 +28,25 @@ module.exports = class {
   }
   async initConnection() {
     await this._knex();
+    const resource = await this.getResource(this.resourceUid());
+    if (!resource) {
+      log.warn(`Resource ${this.resourceUid()} absente de la table resources : tarifs par défaut (USAGE_RESOURCE_UID ?)`);
+    }
+  }
+  resourceUid() {
+    return config.usageResourceUid();
   }
 
   async createOrUpdateUsage(date, type, subtype, value, projection = false) {
-    log.debug(`[${process.env.RESOURCE_UID}] CreateOrUpdateUsage toolso-emailing,${date},${type},${value}`);
+    log.debug(`[${this.resourceUid()}] CreateOrUpdateUsage toolso-emailing,${date},${type},${value}`);
     let where = {
       date: moment(date).format('YYYY-MM-DD'),
       type,
       subtype,
-      service: 'toolso-emailing',
-      resource_uid: process.env.RESOURCE_UID
+      service: SERVICE,
+      resource_uid: this.resourceUid()
     };
-    let resource = await this.getResource(process.env.RESOURCE_UID);
+    let resource = await this.getResource(this.resourceUid());
     let unit_cost = await this.getPricing(type, subtype, resource);
     if (type == UsageType.engine_active_database && value == 1) {
       let daysInMonth = moment(date).daysInMonth();
@@ -58,10 +66,10 @@ module.exports = class {
     } else {
       const usage = {
         date: moment(date).format('YYYY-MM-DD'),
-        service: 'toolso-emailing',
+        service: SERVICE,
         type,
         subtype,
-        resource_uid: process.env.RESOURCE_UID,
+        resource_uid: this.resourceUid(),
         entreprise_id: resource ? resource.entreprise_id : null,
         value,
         cost,
@@ -81,10 +89,10 @@ module.exports = class {
       await this._knex()
     )('pricings')
       .where({
-        service: 'toolso-emailing',
+        service: SERVICE,
         type,
         subtype,
-        resource_uid: process.env.RESOURCE_UID
+        resource_uid: this.resourceUid()
       })
       .first();
     if (!specificPricing) {
@@ -92,7 +100,7 @@ module.exports = class {
         await this._knex()
       )('pricings')
         .where({
-          service: 'toolso-emailing',
+          service: SERVICE,
           type,
           subtype,
           resource_uid: null,
@@ -118,13 +126,13 @@ module.exports = class {
   async updateProjections() {
     let _knex = await this._knex();
     //on supprime d'abord toutes les anciennes projections
-    await _knex('usages').where('projection', true).andWhere('resource_uid', process.env.RESOURCE_UID).andWhere('date', '<=', moment().add(-1, 'days')).del();
+    await _knex('usages').where('projection', true).andWhere('service', SERVICE).andWhere('resource_uid', this.resourceUid()).andWhere('date', '<=', moment().add(-1, 'days')).del();
 
     let lastWeekUsages = await _knex
       .select('type', 'subtype', _knex.raw('SUM(value)'))
       .from('usages')
       .where('service', 'toolso-emailing')
-      .andWhere('resource_uid', process.env.RESOURCE_UID)
+      .andWhere('resource_uid', this.resourceUid())
       .andWhere('projection', false)
       .andWhere('date', '>=', moment().add(-7, 'days'))
       .andWhere('date', '<=', moment().add(-1, 'days'))

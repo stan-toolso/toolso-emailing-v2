@@ -1,5 +1,6 @@
 const log = require('../../util/log').getLogger('calculate_usages');
-module.exports = async (days = 2, endDays = 1) => {
+// USAGE_DAYS : nombre de jours recalculés (défaut 2 ; rattrapage : USAGE_DAYS=7 node scripts/run-job.js calculate_usages)
+module.exports = async (days = Number(process.env.USAGE_DAYS) || 2, endDays = 1) => {
   if (!require('../../util/config').usageDatabaseUrl()) {
     log.info('USAGE_DATABASE_URL not configured: usage calculation skipped');
     return;
@@ -34,7 +35,11 @@ module.exports = async (days = 2, endDays = 1) => {
             return dateStats.stats && dateStats.stats.request;
           })
           .map((dateStats) => {
-            return usageService.createOrUpdateUsage(dateStats.day, UsageType.engine_email_sent, null, dateStats.stats.request);
+            // Chaque mail envoyé est conservé : même volume facturé en stockage (engine_email_stored, comme toolso-media)
+            return Promise.all([
+              usageService.createOrUpdateUsage(dateStats.day, UsageType.engine_email_sent, null, dateStats.stats.request),
+              usageService.createOrUpdateUsage(dateStats.day, UsageType.engine_email_stored, null, dateStats.stats.request)
+            ]);
           })
       );
     }

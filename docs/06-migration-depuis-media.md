@@ -609,10 +609,25 @@ bin/compose.sh <uid> run --rm -T --no-deps api node scripts/set-mail-router-cred
 
 ### Retours des routeurs (bounces, plaintes)
 
-- **Brevo** : un compte Brevo sert souvent plusieurs bases (media et instances v2) et chaque webhook du compte reçoit tous
-  les événements. Chaque instance ignore les événements étiquetés qui ne portent pas `tls_<uid>` (media étiquette
-  `uid_…`, `product_…`) : on peut donc ajouter au compte un webhook par instance, `https://<serveur>/api/<uid>/webhooks/sib`
-  (événements delivered, opened, click, hard/soft bounce, spam, unsubscribe, blocked), sans toucher à celui de media.
+- **Brevo** : un compte Brevo sert souvent plusieurs bases (media et instances v2) et **chaque webhook du compte reçoit
+  tous les événements** (40 webhooks au plus par compte, marketing et transactionnels confondus). On n'ajoute donc
+  **qu'un webhook v2 par compte Brevo et par serveur de bases**, `https://<PUBLIC_HOST du serveur>/webhooks/sib`, sans
+  toucher à celui de media : nginx le passe au répartiteur `sib_dispatcher` (`deploy/sib-dispatcher/server.js`, stack
+  plateforme des rôles all et data) qui lit l'étiquette `tls_<uid>` posée à l'envoi (`tags`, ou `tag` pour
+  unsubscribed) et transmet l'événement tel quel à `api_<uid>:4001/webhooks/sib`. Il ignore (200) les événements sans
+  `tls_<uid>` (media étiquette `uid_…`, `product_…`) et ceux d'une base absente du serveur (autre serveur du parc, qui a
+  son propre webhook) ; il répond 502 si l'instance est présente mais injoignable, pour que Brevo réessaie. Une base
+  ajoutée ou retirée est prise en compte sans rien changer chez Brevo (`render-nginx.sh` tient la liste à jour). Un
+  webhook se gère avec la clé d'un routeur Brevo de n'importe quelle base du compte :
+  ```bash
+  bin/compose.sh <uid> exec -T api node scripts/brevo-webhooks.js --router-id <id> --list     # compte, webhooks, nombre
+  bin/compose.sh <uid> exec -T api node scripts/brevo-webhooks.js --router-id <id> --create https://<serveur>/webhooks/sib
+  bin/compose.sh <uid> exec -T api node scripts/brevo-webhooks.js --router-id <id> --delete <id du webhook>
+  ```
+  Événements par défaut : delivered, softBounce, hardBounce, spam, blocked, unsubscribed (ceux que traite l'instance).
+  Chaque instance garde son filtre (`handleSibEvent` ignore un événement étiqueté sans `tls_<RESOURCE_UID>`) et sa route
+  `/api/<uid>/webhooks/sib`, qui ne doit plus être déclarée chez Brevo (sinon l'événement arrive deux fois). Suivi :
+  `bin/logs.sh platform sib_dispatcher` (une ligne de comptage par heure : reçus, ignorés, erreurs, transmis par base).
 - **Routeur Toolso (Haraka)** : le greffon du MTA (`router/toolso-app.js` du dépôt media) publie livraisons et bounces
   dans **SQS** (`details.sqsEndpoint`, envois media) et, depuis sa version « webhookEndpoint », les poste **aussi** en JSON
   sur `details.webhookEndpoint` envoyé par la v2 (`MailRouter.config.webhookEndpoint` =
@@ -637,3 +652,31 @@ ne touche pas à son A, qui reste sur media. Ne pas reprendre le domaine de redi
 `news.<domaine>`) : les liens des e-mails déjà envoyés par media (`/tk/r2/…`, `/tk/c/…`, `/tk/o2/…`, `/unsubscribe/…`,
 `/mirror/…`, page `/desinscription`) doivent continuer d'aboutir à media au moins 60 jours après la bascule, et ce domaine
 porte souvent aussi le MX et le SPF de l'adresse d'expédition.
+
+## 11. Usage et facturation (base `pg_toolso_usage`)
+
+media écrit chaque jour dans la base d'usage Toolso (`usages`, service `toolso-media`, ressource
+`<client_uid>_<produit>`, ex. `elixis_money`). Après la bascule, ce sont les envois de la base v2 qui comptent : le job
+`calculate_usages` de l'instance écrit sous le service **`toolso-emailing`**, pour la **même ressource**
+(`USAGE_RESOURCE_UID=elixis_money`, la ressource existe déjà dans `resources` avec son entreprise).
+
+- **Pas sous `toolso-media`** : le job `update_usages` de media continue de passer sur le produit (non désactivé) et
+  réécrirait 0 envoi sur les mêmes lignes.
+- **Mêmes prix** : `pricings` est par service. Les tarifs `toolso-media` des entreprises Elixis (26 « Elixis - Toolso
+  media », 28 « Elixis - 230Media ») ont été recopiés en `toolso-emailing` le 30/11/2026 : `engine_email_sent` 0,
+  `router_email_sent` sib/brevo 0,00028 et toolso 0,00026, `engine_active_database` 50 €/mois par défaut (0 ou 100
+  pour les ressources listées), `engine_email_stored` 0,00002 (tarif par défaut de media, compté comme en media : un
+  mail stocké par mail envoyé). `form_submission` n'existe pas en v2. Sans tarif, le code v2 applique ses propres
+  défauts (0,0004 par envoi) : vérifier les tarifs avant de brancher un nouveau client.
+- **Double facturation de la base active** : media compte toujours `engine_active_database` pour le produit basculé.
+  Pour un produit à 50 €/mois (pas de tarif à 0 par ressource), mettre son tarif `toolso-media` à 0 ou le désactiver
+  dans media après la bascule, sinon il est facturé deux fois.
+
+```bash
+# serveur de bases (une fois ; le droit secretsmanager:GetSecretValue sur pg_toolso_usage est donné à l'utilisateur
+# IAM toolso-emailing-v2-media-read, politique read-usage-secret) — les bases créées ensuite le reprennent seules
+sudo bin/set-usage-db.sh --prefix elixis_
+sudo bin/set-usage-db.sh --check
+# rattrapage des jours depuis la bascule (le job quotidien ne recalcule que J-2 et J-1)
+sudo bin/compose.sh money run --rm -e USAGE_DAYS=7 api node scripts/run-job.js calculate_usages
+```

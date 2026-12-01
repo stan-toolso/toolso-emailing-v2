@@ -32,7 +32,7 @@ Le mode historique (un seul serveur avec tout, `SERVER_ROLE=all`) reste la valeu
 |---|---|---|
 | `all` (défaut) | interface, access, PostgreSQL, bases | `postgres`, `access`, `nginx` (image de l'interface) |
 | `control` | interface, access, PostgreSQL de la base access ; **aucune base emailing** | `postgres`, `access`, `nginx` |
-| `data` | PostgreSQL, bases emailing ; **ni interface ni access** | `postgres`, `nginx_edge` (image nginx officielle) |
+| `data` | PostgreSQL, bases emailing ; **ni interface ni access** | `postgres`, `nginx_edge` (image nginx officielle), `sib_dispatcher` (répartiteur des webhooks Brevo, aussi en rôle all) |
 
 Variables de `deploy/env/platform.env` propres au parc :
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regénère toute la configuration nginx dérivée du rôle du serveur, de l'état des instances et du mode TLS :
 #   conf.d/05-mode.conf, conf.d/10-main.conf (interface ou serveur de bases), snippets/listen-main.conf,
-#   conf.d/instances/<uid>.conf, conf.d/tracking/<uid>.conf
+#   conf.d/instances/_webhooks.conf (rôles all et data), conf.d/instances/<uid>.conf, conf.d/tracking/<uid>.conf
 # puis recharge nginx (sauf --no-reload). Idempotent ; appelé par install, add-database, remove-database, tls.
 source "$(dirname "$0")/lib.sh"
 load_platform_env
@@ -31,6 +31,13 @@ fi
 
 # Fragments d'instance : on repart de zéro pour refléter exactement deploy/instances/.
 find "$NGINX_DIR/conf.d/instances" "$NGINX_DIR/conf.d/tracking" -name '*.conf' -type f -delete
+
+# Webhooks communs (répartiteur Brevo) sur les serveurs qui hébergent des bases. Le nom commence par « _ » :
+# jamais un uid (bin/lib.sh : valid_uid), le répartiteur ne le prend donc pas pour une base.
+if role_has_instances; then
+  cp "$TPL/webhooks.conf" "$NGINX_DIR/conf.d/instances/_webhooks.conf"
+  ok "webhook Brevo commun : $PUBLIC_URL/webhooks/sib (répartiteur sib_dispatcher)"
+fi
 
 for uid in $(list_instances); do
   render_template "$TPL/instance.conf" "UID=$uid" > "$NGINX_DIR/conf.d/instances/$uid.conf"

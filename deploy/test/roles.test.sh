@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test sans Docker des rôles de serveur (all, control, data) : configuration nginx générée, .env d'instance,
-# profil docker compose, enregistrement d'une base sur le serveur de contrôle.
+# profil docker compose, enregistrement d'une base sur le serveur de contrôle ; tests du répartiteur Brevo (node).
 #   bash deploy/test/roles.test.sh
 # Travaille sur une copie de deploy/ dans un dossier temporaire ; docker et ssh sont remplacés par des fonctions.
 set -euo pipefail
@@ -43,10 +43,11 @@ for role in all control data; do
       assert_contains "$main" "location = /access/graphql" "interface et access servis"
       assert_contains "$dir/nginx/conf.d/instances/demo.conf" "location /api/demo/" "fragment /api/demo/"
       assert_contains "$dir/nginx/conf.d/tracking/demo.conf" "lk.demo.exemple.com" "domaine de tracking servi"
+      assert_contains "$dir/nginx/conf.d/instances/_webhooks.conf" "location = /webhooks/sib" "webhook Brevo commun (répartiteur)"
       ;;
     control)
       assert_contains "$main" "location = /access/graphql" "access servi"
-      if compgen -G "$dir/nginx/conf.d/instances/*.conf" >/dev/null; then fail "fragments d'instance sur le serveur de contrôle"; else pass "aucune instance"; fi
+      if compgen -G "$dir/nginx/conf.d/instances/*.conf" >/dev/null; then fail "fragments d'instance sur le serveur de contrôle"; else pass "aucune instance ni webhook Brevo commun"; fi
       ;;
     data)
       assert_not_contains "$main" "/access/graphql" "pas d'access sur un serveur de bases"
@@ -56,6 +57,7 @@ for role in all control data; do
       assert_not_contains "$main" "security-headers.conf" "en-têtes de l'interface non inclus"
       assert_contains "$main" "include /etc/nginx/conf.d/instances/*.conf;" "fragments d'instance inclus"
       assert_contains "$dir/nginx/conf.d/tracking/demo.conf" "lk.demo.exemple.com" "domaine de tracking servi"
+      assert_contains "$dir/nginx/conf.d/instances/_webhooks.conf" "proxy_pass http://\$upstream_sib_dispatcher:4100" "webhook Brevo commun (répartiteur)"
       ;;
   esac
 
@@ -81,7 +83,7 @@ for role in all control data; do
   env_out="$WORK/instance-$role.env"
   case "$role" in
     all)
-      assert_contains "$WORK/docker-$role.args" "--profile ui" "profil compose ui"
+      assert_contains "$WORK/docker-$role.args" "--profile ui --profile instances" "profils compose ui et instances"
       assert_contains "$env_out" "PUBLIC_URL=https://emailing.exemple.com" "interface locale"
       assert_contains "$env_out" "ACCESS_API_URL=http://access:4000/graphql" "access local"
       assert_contains "$env_out" "API_PUBLIC_URL=https://emailing.exemple.com/api/demo" "api locale"
@@ -89,9 +91,10 @@ for role in all control data; do
       ;;
     control)
       assert_contains "$WORK/docker-$role.args" "--profile ui" "profil compose ui"
+      assert_not_contains "$WORK/docker-$role.args" "--profile instances" "pas de répartiteur Brevo sur le serveur de contrôle"
       ;;
     data)
-      assert_contains "$WORK/docker-$role.args" "--profile edge" "profil compose edge (nginx sans interface)"
+      assert_contains "$WORK/docker-$role.args" "--profile edge --profile instances" "profils compose edge (nginx sans interface) et instances"
       assert_contains "$env_out" "PUBLIC_URL=https://emailing.exemple.com" "liens des mails vers l'interface du serveur de contrôle"
       assert_contains "$env_out" "ACCESS_API_URL=https://emailing.exemple.com/access/graphql" "access du serveur de contrôle"
       assert_contains "$env_out" "API_PUBLIC_URL=https://db1.exemple.com/api/demo" "api servie par le serveur de bases"
@@ -103,6 +106,13 @@ for role in all control data; do
       ;;
   esac
 done
+
+echo "== répartiteur des webhooks Brevo (sib-dispatcher)"
+if command -v node >/dev/null 2>&1; then
+  if node --test "$SRC/sib-dispatcher/server.test.js" > "$WORK/sib.log" 2>&1; then pass "node --test sib-dispatcher"; else fail "node --test sib-dispatcher"; cat "$WORK/sib.log"; fi
+else
+  echo "  (node absent : tests du répartiteur non lancés)"
+fi
 
 if [[ "$fails" -gt 0 ]]; then
   echo "$fails échec(s)."

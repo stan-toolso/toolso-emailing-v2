@@ -238,9 +238,11 @@ require_instance() {
 # ---------- docker compose ----------
 compose_platform() {
   # Profil du rôle : « ui » (access + nginx avec l'interface) ou « edge » (nginx seul, serveur de bases).
-  local profile=ui
-  role_has_access || profile=edge
-  docker compose --project-directory "$DEPLOY_DIR" --env-file "$PLATFORM_ENV" -f "$DEPLOY_DIR/docker-compose.yml" --profile "$profile" "$@"
+  # Profil « instances » en plus sur les serveurs qui hébergent des bases (répartiteur des webhooks Brevo).
+  local profiles=(--profile ui)
+  role_has_access || profiles=(--profile edge)
+  role_has_instances && profiles+=(--profile instances)
+  docker compose --project-directory "$DEPLOY_DIR" --env-file "$PLATFORM_ENV" -f "$DEPLOY_DIR/docker-compose.yml" "${profiles[@]}" "$@"
 }
 compose_instance() {
   local uid="$1"; shift
