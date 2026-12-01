@@ -26,6 +26,7 @@ test('étiquettes tls_<uid> lues dans tags et tag', () => {
   assert.deepStrictEqual(uidsOfEvent({ tags: ['tls_money', 'toolso', 'schedule_3'] }), ['money']);
   assert.deepStrictEqual(uidsOfEvent({ tag: 'tls_bonpret' }), ['bonpret']);
   assert.deepStrictEqual(uidsOfEvent({ tag: ['tls_club_jeux'], tags: ['tls_club_jeux'] }), ['club_jeux']);
+  assert.deepStrictEqual(uidsOfEvent({ tags: ['tls_123renovation', 'toolso'] }), ['123renovation']);
   assert.deepStrictEqual(uidsOfEvent({ tags: ['uid_42', 'product_money'] }), []);
   assert.deepStrictEqual(uidsOfEvent({ event: 'delivered' }), []);
   assert.deepStrictEqual(uidsOfEvent({ tags: ['tls_../etc', 'tls_A', 'tls_x'] }), []);
