@@ -21,7 +21,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const UID_RE = /^[a-z][a-z0-9_]{1,30}$/;
+const UID_RE = /^[a-z0-9][a-z0-9_]{1,30}$/; // même règle que UID_PATTERN (deploy/bin/lib.sh)
 const MAX_BODY = 10 * 1024 * 1024;
 
 /** uid des bases v2 désignées par les étiquettes d'un événement (`tags` tableau, `tag` chaîne ou tableau). */
