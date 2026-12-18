@@ -546,10 +546,11 @@ module.exports = class {
           minAffinityScore = senderConfig.minScoreByEsp['default'];
         }
       } else if (contact.status == ContactStatus.new) {
+        // Seuil nouveaux appliqué seul : le filtre de ciblage (SendingConfigService) y a déjà reporté le max pour les seuils déduits.
         if (contact.esp in senderConfig.minNewScoreByEsp && contact.esp in senderConfig.minScoreByEsp) {
-          minAffinityScore = Math.max(senderConfig.minNewScoreByEsp[contact.esp], senderConfig.minScoreByEsp[contact.esp]);
+          minAffinityScore = senderConfig.minNewScoreByEsp[contact.esp];
         } else if ('default' in senderConfig.minNewScoreByEsp && 'default' in senderConfig.minScoreByEsp) {
-          minAffinityScore = Math.max(senderConfig.minNewScoreByEsp['default'], senderConfig.minScoreByEsp['default']);
+          minAffinityScore = senderConfig.minNewScoreByEsp['default'];
         }
       }
       if (minAffinityScore !== null && !isNaN(minAffinityScore) && minAffinityScore <= affinityScore) {
