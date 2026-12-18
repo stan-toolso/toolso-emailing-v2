@@ -493,7 +493,12 @@ module.exports = class {
                     //   } else {
                     //     newScore = esp in sender.minNewScoreByEsp ? sender.minNewScoreByEsp[esp] : await this._getNewScoreAccordingToWorkableScore(esp, esp, sender.minScoreByEsp[esp]);
                     //   }
-                    newScore = esp in sender.minNewScoreByEsp ? sender.minNewScoreByEsp[esp] : await this._getNewScoreAccordingToWorkableScore(esp, esp, sender.minScoreByEsp[esp]);
+                    // Seuil nouveaux explicite : appliqué seul (sans max avec le seuil workable, un nouveau plafonnant à 50).
+                    // Seuil déduit : jamais sous le seuil workable (comportement historique).
+                    newScore =
+                      esp in sender.minNewScoreByEsp
+                        ? sender.minNewScoreByEsp[esp]
+                        : Math.max(await this._getNewScoreAccordingToWorkableScore(esp, esp, sender.minScoreByEsp[esp]), sender.minScoreByEsp[esp]);
                   }
                   sender.minNewScoreByEsp[esp] = newScore;
 
@@ -534,7 +539,10 @@ module.exports = class {
                   // } else {
                   //   newScore = esp in sender.minNewScoreByEsp ? sender.minNewScoreByEsp[esp] : await this._getNewScoreAccordingToWorkableScore(esp, espWhere, sender.minScoreByEsp[esp]);
                   // }
-                  newScore = esp in sender.minNewScoreByEsp ? sender.minNewScoreByEsp[esp] : await this._getNewScoreAccordingToWorkableScore(esp, espWhere, sender.minScoreByEsp[esp]);
+                  newScore =
+                    esp in sender.minNewScoreByEsp
+                      ? sender.minNewScoreByEsp[esp]
+                      : Math.max(await this._getNewScoreAccordingToWorkableScore(esp, espWhere, sender.minScoreByEsp[esp]), sender.minScoreByEsp[esp]);
                 }
                 sender.minNewScoreByEsp[esp] = newScore;
 
@@ -602,7 +610,7 @@ module.exports = class {
                 {
                   type: 'fieldValue',
                   operator: '>=',
-                  value: Math.max(espsScores[esp].score, espsScores[esp].newScore),
+                  value: espsScores[esp].newScore,
                   valueType: 'number',
                   field: 'activityScore'
                 },
@@ -656,7 +664,7 @@ module.exports = class {
               {
                 type: 'fieldValue',
                 operator: '>=',
-                value: Math.max(espsScores[esp].score, espsScores[esp].newScore),
+                value: espsScores[esp].newScore,
                 valueType: 'number',
                 field: 'activityScore'
               },

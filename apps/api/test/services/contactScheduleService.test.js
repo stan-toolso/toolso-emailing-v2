@@ -299,3 +299,13 @@ describe('pression marketing (_match_marketing_pressure)', () => {
     expect(await contactScheduleService._match_marketing_pressure(workable({}), 0.5, 'x')).toBe(true);
   });
 });
+
+test('new contact: explicit minNewScoreByEsp applies alone (no max with workable threshold)', async () => {
+  const contents = { 1: { affinityScore: 45 }, 2: { affinityScore: 20 } };
+  const contact = { status: 'new', esp: 'apple' };
+  const senderConfig = { minScoreByEsp: { apple: 70, default: 10 }, minNewScoreByEsp: { apple: 30, default: 101 } };
+  const res = await contactScheduleService._filter_contents_with_scores(senderConfig, contents, contact);
+  expect(Object.keys(res)).toEqual(['1']);
+  const res2 = await contactScheduleService._filter_contents_with_scores(senderConfig, contents, { status: 'new', esp: 'gmail' });
+  expect(Object.keys(res2)).toEqual([]);
+});
